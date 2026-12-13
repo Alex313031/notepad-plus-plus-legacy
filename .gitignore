@@ -166,3 +166,7 @@ PowerEditor/src/MISC/md5/RCa06792
 *.db
 *.sln
 *.opendb
+# Notepad++ Legacy: what build.sh makes
+/out/
+/Release/
+/Debug/
