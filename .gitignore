@@ -168,5 +168,6 @@ PowerEditor/src/MISC/md5/RCa06792
 *.opendb
 # Notepad++ Legacy: what build.sh makes
 /out/
+/third_party/
 /Release/
 /Debug/

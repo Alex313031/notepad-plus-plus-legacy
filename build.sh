@@ -21,7 +21,7 @@ yell() { echo -e "$0: $*" >&2; }
 die()  { yell "${RED}$* ${c0}"; exit 1; }
 
 SCRIPTNAME=$(basename "$0")
-SCRIPTVER="1.0.0"
+SCRIPTVER="1.1.0"
 
 export HERE=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 
@@ -36,6 +36,15 @@ MAKEFILE="${HERE}/PowerEditor/gcc/makefile"
 # The header the build generates in the source tree, as upstream's does. It
 # is in .gitignore.
 GENERATED_HEADER="${HERE}/PowerEditor/src/NppLibsVersion.h"
+
+# winwrap supplies the Win32 functions that Windows before 7 does not have,
+# by taking over their imports when notepad++.exe is linked. It is fetched
+# into third_party/winwrap, which is in .gitignore, and built as a static
+# library for each target.
+WINWRAP_URL="https://github.com/Alex313031/winwrap.git"
+# The commit of winwrap this tree is built against. Roll it by hand.
+WINWRAP_REV="50156961b708c3aecc06a16fdd09108c76feac51"
+WINWRAP_PATH="${HERE}/third_party/winwrap"
 
 # Toolchain prefix and target settings; select_target sets them.
 CROSS=""
@@ -52,6 +61,7 @@ WANT_INCREMENTAL=0
 WANT_PACKAGE=0
 WANT_ARCH=""
 WANT_ALL=0
+WANT_WINWRAP=1
 VERBOSE=0
 
 CURRENT_STEP=1
@@ -90,6 +100,9 @@ Options:
                      example Release/npp_win32_8.9.9.1/, or under Debug/
                      with --debug. That one directory is wiped and refilled
                      each time
+  --no-winwrap       Do not fetch, build or link winwrap. The result is the
+                     same program upstream's makefile builds, and needs
+                     Windows 7
   -j, --jobs N       Number of parallel make jobs (default: $JOB_COUNT)
   -v, --verbose      Log build output to the console as well as build.log,
                      and have make show each command it runs
@@ -98,9 +111,14 @@ Build output is logged to out/build.log; the previous log is kept as
 out/build.log.old.
 
 Each target and build type has its own directory,
-out/<Release|Debug>/<win32|win64>/, with the runnable result in its bin/
-and the objects and libraries beside it in obj/. The one file written into
-the source tree is the generated PowerEditor/src/NppLibsVersion.h.
+out/<Release|Debug>/<win32|win64>/, with the runnable result in its bin/,
+the objects and libraries beside it in obj/, and winwrap's in winwrap/.
+The one file written into the source tree is the generated
+PowerEditor/src/NppLibsVersion.h.
+
+winwrap (https://github.com/Alex313031/winwrap) is fetched into
+third_party/winwrap at the commit this script names. A checkout there that
+has uncommitted changes is used as it is.
 
 EOF
 
@@ -164,6 +182,9 @@ check_toolchain() {
       die "${CROSS}-${tool} not found. Add the MinGW cross toolchain's bin/ to PATH"
   done
   command -v make >/dev/null || die "make not found"
+  if [ "$WANT_WINWRAP" == "1" ]; then
+    command -v git >/dev/null || die "git not found; it is needed to fetch winwrap"
+  fi
   printf 'Toolchain: %s\n' "$("${CROSS}-g++" --version | head -n1)" >> "$LOG_FILE"
 }
 
@@ -194,6 +215,9 @@ run_make() {
   if [ "$VERBOSE" == "1" ]; then
     make_args+=( VERBOSE=1 )
   fi
+  if [ "$WANT_WINWRAP" == "1" ]; then
+    make_args+=( "WINWRAP_LIB=${WINWRAP_LIB}" )
+  fi
 
   [ -d "${BUILD_DIR}/bin" ] && mv "${BUILD_DIR}/bin" "${BUILD_DIR}/${MAKE_BIN}"
   [ -d "${BUILD_DIR}/obj" ] && mv "${BUILD_DIR}/obj" "${BUILD_DIR}/${MAKE_OBJ}"
@@ -203,6 +227,53 @@ run_make() {
   [ -d "${BUILD_DIR}/${MAKE_BIN}" ] && mv "${BUILD_DIR}/${MAKE_BIN}" "${BUILD_DIR}/bin"
   [ -d "${BUILD_DIR}/${MAKE_OBJ}" ] && mv "${BUILD_DIR}/${MAKE_OBJ}" "${BUILD_DIR}/obj"
   return "$status"
+}
+
+# Brings third_party/winwrap to WINWRAP_REV, by cloning it or by moving an
+# existing checkout. A checkout with uncommitted changes is left alone, so
+# that winwrap can be worked on in place.
+fetch_winwrap() {
+  local current=""
+  if [ -d "${WINWRAP_PATH}/.git" ]; then
+    current="$(git -C "$WINWRAP_PATH" rev-parse HEAD 2>/dev/null || true)"
+    if [ -n "$(git -C "$WINWRAP_PATH" status --porcelain 2>/dev/null)" ]; then
+      log "${YEL}winwrap is at %s with uncommitted changes; using it as it is, not the pinned %s${c0}\n" \
+          "${current:0:7}" "${WINWRAP_REV:0:7}"
+      return 0
+    fi
+    if [ "$current" == "$WINWRAP_REV" ]; then
+      return 0
+    fi
+  else
+    mkdir -p "$WINWRAP_PATH"
+    git -C "$WINWRAP_PATH" init -q
+    git -C "$WINWRAP_PATH" remote add origin "$WINWRAP_URL"
+  fi
+  git -C "$WINWRAP_PATH" fetch --depth 1 origin "$WINWRAP_REV"
+  git -C "$WINWRAP_PATH" checkout -q --detach FETCH_HEAD
+}
+
+# winwrap's own makefile, building into this target's directory instead of
+# into the checkout.
+build_winwrap() {
+  local make_args=( "CROSS=${CROSS}-" "OUTDIR=${WINWRAP_OUT}" "-j${JOB_COUNT}" )
+  if [ "$WANT_DEBUG" == "1" ]; then
+    make_args+=( DEBUG=1 )
+  fi
+  make -C "$WINWRAP_PATH" "${make_args[@]}" static
+}
+
+# That every function winwrap covers is taken from winwrap and not from a
+# system DLL, and that the subsystem version is low enough. It does not show
+# that the program starts on an old Windows: a function winwrap has no
+# replacement for passes unnoticed.
+check_imports() {
+  local min_os="5.01"
+  if [ "$TARGET_CPU" == "x86_64" ]; then
+    min_os="5.02"
+  fi
+  python3 "${WINWRAP_PATH}/tools/check_imports.py" --min-os "$min_os" \
+      "${BUILD_DIR}/bin/notepad++.exe"
 }
 
 # For --package: copy the complete, runnable Notepad++ into its own directory
@@ -246,6 +317,8 @@ select_target() {
   BUILD_DIR="${HERE}/${BUILD_SUBDIR}"
   MAKE_BIN="bin.gcc.${TARGET_CPU}${suffix}"
   MAKE_OBJ="${MAKE_BIN}.build"
+  WINWRAP_OUT="${BUILD_DIR}/winwrap"
+  WINWRAP_LIB="${WINWRAP_OUT}/libwinwrap.a"
 }
 
 # For --clean: remove every target's build directory and package, and the
@@ -272,7 +345,22 @@ build_target() {
   fi
   mkdir -p "$BUILD_DIR"
 
+  if [ "$WANT_WINWRAP" == "1" ]; then
+    execute "Building winwrap ${WINWRAP_REV:0:7}" "Failed to build winwrap" build_winwrap
+  fi
+
   execute "Building Scintilla, Lexilla and Notepad++" "Build failed" run_make
+
+  if [ "$WANT_WINWRAP" == "1" ]; then
+    if command -v python3 >/dev/null; then
+      execute "Checking that notepad++.exe uses winwrap" \
+          "notepad++.exe does not take its functions from winwrap" check_imports
+    else
+      log "${YEL}(%d/%d): python3 not found, so the imports of notepad++.exe were not checked${c0}\n" \
+          "$CURRENT_STEP" "$TOTAL_STEPS"
+      CURRENT_STEP=$((CURRENT_STEP + 1))
+    fi
+  fi
 
   local warnings
   warnings=$(( $(grep -c 'warning:' "$LOG_FILE" || true) - warnings_before ))
@@ -344,6 +432,9 @@ while :; do
     -d|--debug)
         WANT_DEBUG=1
         ;;
+    --no-winwrap)
+        WANT_WINWRAP=0
+        ;;
     -v|--verbose)
         VERBOSE=1
         ;;
@@ -374,7 +465,7 @@ done
 if [ "$WANT_CLEAN" == "1" ]; then
   # --clean removes the objects and packages of every architecture, so it
   # takes no build options.
-  if [ "$WANT_INCREMENTAL$WANT_PACKAGE$WANT_DEBUG$WANT_ALL" != "0000" ] || [ -n "$WANT_ARCH" ]; then
+  if [ "$WANT_INCREMENTAL$WANT_PACKAGE$WANT_DEBUG$WANT_ALL$WANT_WINWRAP" != "00001" ] || [ -n "$WANT_ARCH" ]; then
     usage_error "--clean cannot be combined with an architecture or build options"
   fi
 elif [ "$WANT_ALL" != "1" ] && [ -z "$WANT_ARCH" ]; then
@@ -413,7 +504,15 @@ fi
 if [ "$WANT_PACKAGE" == "1" ]; then
   STEPS_PER_TARGET=$((STEPS_PER_TARGET + 1))
 fi
+if [ "$WANT_WINWRAP" == "1" ]; then
+  # Building winwrap, and checking the imports afterwards.
+  STEPS_PER_TARGET=$((STEPS_PER_TARGET + 2))
+fi
 TOTAL_STEPS=$(( STEPS_PER_TARGET * ${#TARGETS[@]} ))
+if [ "$WANT_WINWRAP" == "1" ]; then
+  TOTAL_STEPS=$((TOTAL_STEPS + 1))
+  execute "Fetching winwrap ${WINWRAP_REV:0:7}" "Failed to fetch winwrap" fetch_winwrap
+fi
 
 for target in "${TARGETS[@]}"; do
   select_target "$target"

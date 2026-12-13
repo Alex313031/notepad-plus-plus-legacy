@@ -172,6 +172,32 @@ export LD += -m64
 export RC += -Fpe-x86-64
 endif
 
+# Notepad++ Legacy: winwrap (https://github.com/Alex313031/winwrap) supplies
+# the Win32 functions that Windows before 7 does not have. WINWRAP_LIB is the
+# path of its static library, libwinwrap.a; without it nothing here changes.
+# The library takes over a function's import at link time, so no source file
+# has to know about it. It needs three things from this link: to come before
+# the system libraries, to have its table of redirects forced in since
+# nothing refers to it by name, and advapi32. The subsystem version is what
+# lets the loader of an old Windows accept the program at all; 5.02 is the
+# lowest there is for 64-bit.
+WINWRAP_LIB ?=
+ifneq "$(WINWRAP_LIB)" ""
+ifeq "$(wildcard $(WINWRAP_LIB))" ""
+$(error WINWRAP_LIB is set to "$(WINWRAP_LIB)", which does not exist)
+endif
+ifeq "$(TARGET_CPU)" "aarch64"
+$(error winwrap is for x86 and x64, not $(TARGET_CPU))
+endif
+CPP_DEFINE += USING_WINWRAP
+ifeq "$(TARGET_CPU)" "i686"
+LDFLAGS += -Wl,--undefined=_winwrap_static_redirects -Wl,--subsystem,windows:5.01
+else
+LDFLAGS += -Wl,--undefined=winwrap_static_redirects -Wl,--subsystem,windows:5.02
+endif
+LD_LINK += advapi32
+endif
+
 # define target and build directories and update dependent variables
 TARGET_DIRECTORY := bin.$(COMPILER_SUFFIX)$(TARGET_CPU)$(BUILD_SUFFIX)
 BUILD_DIRECTORY := $(TARGET_DIRECTORY).build
@@ -362,9 +388,9 @@ $(TARGET_DIRECTORY):
 	@echo + creating TARGET_DIRECTORY $@
 	$(AT)$(MKDIR) $(call normalize-path,$@)
 
-$(TARGET_BINARY): $(CXX_TARGETS) $(RC_TARGETS) $(SCINTILLA_TARGET) $(LEXILLA_TARGET) | $(TARGET_DIRECTORY)
+$(TARGET_BINARY): $(CXX_TARGETS) $(RC_TARGETS) $(SCINTILLA_TARGET) $(LEXILLA_TARGET) $(WINWRAP_LIB) | $(TARGET_DIRECTORY)
 	@echo + linking $@
-	$(AT)$(LD) $(LDFLAGS) $(filter-out %.a,$^) $(addprefix -L,$(LD_PATH)) $(addprefix -l,$(LD_LINK)) -static -o $@
+	$(AT)$(LD) $(LDFLAGS) $(filter-out %.a,$^) $(WINWRAP_LIB) $(addprefix -L,$(LD_PATH)) $(addprefix -l,$(LD_LINK)) -static -o $@
 
 data: $(patsubst %/,%,$(SRC_DATA) $(BIN_DATA) $(XML4CONF_DATA) $(INSTALLER_DATA))
 
