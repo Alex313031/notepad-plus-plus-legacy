@@ -662,6 +662,31 @@ bool isParentProcessThisNotepadPlusPlusModule()
 std::chrono::steady_clock::time_point g_nppStartTimePoint{};
 
 static std::vector<NppDigest> g_pendingIpcDigests;
+// Notepad++ Legacy: lets the window receive WM_COPYDATA from a process of lower integrity.
+// ChangeWindowMessageFilterEx is in Windows 7 and later, so it is looked up and not called directly:
+// a direct call puts it in the import table, and Windows Vista then refuses to load the program.
+// Vista has only ChangeWindowMessageFilter, which allows the message for the whole process.
+// Before Vista no message is filtered, and there is nothing to allow.
+static void allowCopyDataFromLowerIntegrity(HWND hwnd)
+{
+	HMODULE hUser32 = ::GetModuleHandle(L"user32.dll");
+	if (!hUser32)
+		return;
+
+	typedef BOOL (WINAPI *MESSAGEFILTERFUNCEX)(HWND hWnd, UINT message, DWORD action, VOID* pChangeFilterStruct);
+	MESSAGEFILTERFUNCEX funcEx = reinterpret_cast<MESSAGEFILTERFUNCEX>(reinterpret_cast<void*>(::GetProcAddress(hUser32, "ChangeWindowMessageFilterEx")));
+	if (funcEx)
+	{
+		funcEx(hwnd, WM_COPYDATA, 1 /* MSGFLT_ALLOW */, nullptr);
+		return;
+	}
+
+	typedef BOOL (WINAPI *MESSAGEFILTERFUNC)(UINT message, DWORD dwFlag);
+	MESSAGEFILTERFUNC func = reinterpret_cast<MESSAGEFILTERFUNC>(reinterpret_cast<void*>(::GetProcAddress(hUser32, "ChangeWindowMessageFilter")));
+	if (func)
+		func(WM_COPYDATA, 1 /* MSGFLT_ADD */);
+}
+
 static LRESULT CALLBACK IpcSenderProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
 	if (msg == WM_COPYDATA)
@@ -961,7 +986,7 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE /*hPrevInstance
 
 				// HWND_MESSAGE: message-only window, never visible, no taskbar entry
 				HWND hIpcSender = CreateWindowExW(0, className, L"", 0, 0, 0, 0, 0,	HWND_MESSAGE, NULL, hInstance, NULL);
-				::ChangeWindowMessageFilterEx(hIpcSender, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
+				allowCopyDataFromLowerIntegrity(hIpcSender);
 
 				CmdLineParamsDTO dto = CmdLineParamsDTO::FromCmdLineParams(cmdLineParams);
 
