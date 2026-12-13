@@ -7029,6 +7029,7 @@ void NppParameters::feedGUIParameters(const NppXml::Element& element)
 			}
 
 			_nppGUI._isFolderDroppedOpenFiles = getBoolAttribute(childNode, "isFolderDroppedOpenFiles");
+			_nppGUI._useNewStyleSaveDlg = getBoolAttribute(childNode, "newStyleSaveDlg", _nppGUI._useNewStyleSaveDlg);
 			_nppGUI._isDocPeekOnTab = getBoolAttribute(childNode, "docPeekOnTab");
 			_nppGUI._isDocPeekOnMap = getBoolAttribute(childNode, "docPeekOnMap");
 			_nppGUI._shouldSortFunctionList = getBoolAttribute(childNode, "sortFunctionList");
@@ -8161,6 +8162,7 @@ void NppParameters::createXmlTreeFromGUIParams()
 		setBoolAttribute(GUIConfigElement, "backSlashIsEscapeCharacterForSql", _nppGUI._backSlashIsEscapeCharacterForSql);
 		NppXml::setAttribute(GUIConfigElement, "writeTechnologyEngine", _nppGUI._writeTechnologyEngine);
 		setBoolAttribute(GUIConfigElement, "isFolderDroppedOpenFiles", _nppGUI._isFolderDroppedOpenFiles);
+		setBoolAttribute(GUIConfigElement, "newStyleSaveDlg", _nppGUI._useNewStyleSaveDlg);
 		setBoolAttribute(GUIConfigElement, "docPeekOnTab", _nppGUI._isDocPeekOnTab);
 		setBoolAttribute(GUIConfigElement, "docPeekOnMap", _nppGUI._isDocPeekOnMap);
 		setBoolAttribute(GUIConfigElement, "sortFunctionList", _nppGUI._shouldSortFunctionList);

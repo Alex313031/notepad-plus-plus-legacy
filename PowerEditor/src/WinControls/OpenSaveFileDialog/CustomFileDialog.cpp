@@ -24,6 +24,7 @@
 #include <imm.h>		// ImmGetContext, ImmGetCompositionString
 #include <unordered_map>
 #include "CustomFileDialog.h"
+#include "FileDialog.h"
 #include "Parameters.h"
 #include "localization.h"
 
@@ -808,6 +809,80 @@ public:
 		return init(CLSID_FileSaveDialog);
 	}
 
+	// Notepad++ Legacy: whether the dialog to show is the old one, FileDialog.
+	// It is when the user asked for it, by unchecking "Use new style dialog"
+	// in the preferences, and when this Windows has no IFileDialog, which is
+	// every version before Vista.
+	bool useOldDialog()
+	{
+		static const bool hasNewDialog = []() {
+			com_ptr<IFileDialog> dialog;
+			return SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)));
+		}();
+
+		_usedOldDialog = !hasNewDialog || !NppParameters::getInstance().getNppGUI()._useNewStyleSaveDlg;
+		return _usedOldDialog;
+	}
+
+	// Notepad++ Legacy: gives the old dialog what init() gives the new one.
+	// What it has no place for is left out: the two checkboxes, which
+	// IFileDialogCustomize adds to the new dialog.
+	void setupOldDialog(FileDialog& dlg)
+	{
+		// The hook is what makes the dialog the old style one. Without it
+		// Windows shows its own current dialog, which is what v7.9.2 did on
+		// XP when "Use new style dialog" was checked.
+		dlg.setOldStyle(!NppParameters::getInstance().getNppGUI()._useNewStyleSaveDlg);
+
+		if (_fileTypeIndex >= static_cast<int>(_filterSpec.size()))
+			_fileTypeIndex = 0;
+
+		// If "assign type" is OFF, then change the file type to *.*
+		if (_enableFileTypeCheckbox && !_fileTypeCheckboxValue && _wildcardIndex >= 0)
+			_fileTypeIndex = _wildcardIndex;
+
+		if (_title)
+			dlg.setTitle(_title);
+
+		if (!_initialFolder.empty() && ::PathIsDirectory(_initialFolder.c_str()))
+			dlg.setFolder(_initialFolder.c_str());
+		else if (!_fallbackFolder.empty())
+			dlg.setFolder(_fallbackFolder.c_str());
+
+		if (_defExt && _defExt[0] != '\0')
+			dlg.setDefExt(_defExt);
+
+		if (_initialFileName)
+		{
+			wstring newFileName = _initialFileName;
+			if (_fileTypeIndex >= 0 && _fileTypeIndex < static_cast<int>(_filterSpec.size()))
+			{
+				if (!hasExt(newFileName))
+				{
+					const wstring ext = get1stExt(_filterSpec[_fileTypeIndex].ext);
+					if (!ext.ends_with(L".*"))
+						newFileName += ext;
+				}
+			}
+			dlg.setDefFileName(newFileName.c_str());
+		}
+
+		for (auto&& filter : _filterSpec)
+			dlg.setExtFilter(filter.name.c_str(), filter.ext.c_str());
+
+		if (_fileTypeIndex >= 0)
+			dlg.setExtIndex(_fileTypeIndex);
+	}
+
+	// Notepad++ Legacy: what show() does after the new dialog closes.
+	void noteSaveAsCopy(bool okPressed)
+	{
+		if (((_savingAsCopyInfo & SAVE_AS_COPY_DLG) != 0) && okPressed && ((GetKeyState(VK_SHIFT) & 0x8000) != 0))
+			_savingAsCopyInfo |= SAVE_AS_COPY_OPEN;
+		else
+			_savingAsCopyInfo &= ~SAVE_AS_COPY_OPEN;
+	}
+
 	bool initOpen()
 	{
 		return init(CLSID_FileOpenDialog);
@@ -985,6 +1060,7 @@ public:
 	bool _fileTypeCheckboxValue = false;	// initial value
 	wstring _fileTypeCheckboxLabel;
 	unsigned char _savingAsCopyInfo = 0;
+	bool _usedOldDialog = false;	// Notepad++ Legacy: set by useOldDialog()
 
 private:
 	com_ptr<IFileDialog> _dialog;
@@ -1112,11 +1188,25 @@ void CustomFileDialog::enableFileTypeCheckbox(const wstring& text, bool value)
 
 bool CustomFileDialog::getFileTypeCheckboxValue() const
 {
+	// Notepad++ Legacy: the old dialog has no such checkbox, so the setting
+	// it stands for is as it was.
+	if (_impl->_usedOldDialog)
+		return _impl->_fileTypeCheckboxValue;
+
 	return _impl->getCheckboxState(IDC_FILE_TYPE_CHECKBOX);
 }
 
 wstring CustomFileDialog::doSaveDlg()
 {
+	if (_impl->useOldDialog())
+	{
+		FileDialog dlg(_impl->_hwndOwner);
+		_impl->setupOldDialog(dlg);
+		wstring fn = dlg.doSaveDlg();
+		_impl->noteSaveAsCopy(!fn.empty());
+		return fn;
+	}
+
 	if (!_impl->initSave())
 		return {};
 
@@ -1129,6 +1219,15 @@ wstring CustomFileDialog::doSaveDlg()
 
 wstring CustomFileDialog::doOpenSingleFileDlg()
 {
+	if (_impl->useOldDialog())
+	{
+		FileDialog dlg(_impl->_hwndOwner);
+		_impl->setupOldDialog(dlg);
+		wstring fn = dlg.doOpenSingleFileDlg();
+		_impl->_hasReadonly = dlg.isReadOnly();
+		return fn;
+	}
+
 	if (!_impl->initOpen())
 		return {};
 
@@ -1141,6 +1240,15 @@ wstring CustomFileDialog::doOpenSingleFileDlg()
 
 std::vector<wstring> CustomFileDialog::doOpenMultiFilesDlg()
 {
+	if (_impl->useOldDialog())
+	{
+		FileDialog dlg(_impl->_hwndOwner);
+		_impl->setupOldDialog(dlg);
+		std::vector<wstring> fns = dlg.doOpenMultiFilesDlg();
+		_impl->_hasReadonly = dlg.isReadOnly();
+		return fns;
+	}
+
 	if (!_impl->initOpen())
 		return {};
 
@@ -1155,6 +1263,13 @@ std::vector<wstring> CustomFileDialog::doOpenMultiFilesDlg()
 
 wstring CustomFileDialog::pickFolder()
 {
+	if (_impl->useOldDialog())
+	{
+		FileDialog dlg(_impl->_hwndOwner);
+		_impl->setupOldDialog(dlg);
+		return dlg.pickFolder();
+	}
+
 	if (!_impl->initOpen())
 		return {};
 

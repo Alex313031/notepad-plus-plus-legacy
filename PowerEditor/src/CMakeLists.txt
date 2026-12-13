@@ -94,6 +94,7 @@ SET(src_files
 			./MISC/Common/SortLocale.cpp
 			./WinControls/ContextMenu/ContextMenu.cpp
 			./WinControls/OpenSaveFileDialog/CustomFileDialog.cpp
+			./WinControls/OpenSaveFileDialog/FileDialog.cpp
 			./WinControls/PluginsAdmin/pluginsAdmin.cpp
 			./WinControls/ReadDirectoryChanges/ReadDirectoryChanges.cpp
 			./WinControls/ReadDirectoryChanges/ReadDirectoryChangesPrivate.cpp
@@ -241,6 +242,7 @@ SET(include_files
 			./MISC/Common/FileInterface.h
 			./WinControls/ContextMenu/ContextMenu.h
 			./WinControls/OpenSaveFileDialog/CustomFileDialog.h
+			./WinControls/OpenSaveFileDialog/FileDialog.h
 			./WinControls/PluginsAdmin/pluginsAdmin.h
 			./WinControls/PluginsAdmin/pluginsAdminRes.h
 			./WinControls/Preference/preference_rc.h

@@ -879,6 +879,7 @@ struct NppGUI final
 	std::wstring _searchEngineCustom;
 
 	bool _isFolderDroppedOpenFiles = false;
+	bool _useNewStyleSaveDlg = true; // Notepad++ Legacy: restored, see FileDialog.h
 
 	bool _isDocPeekOnTab = false;
 	bool _isDocPeekOnMap = false;
