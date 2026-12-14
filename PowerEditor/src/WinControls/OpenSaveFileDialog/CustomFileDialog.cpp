@@ -137,8 +137,19 @@ namespace // anonymous
 
 	bool setDialogFolder(IFileDialog* dialog, const wchar_t* path)
 	{
+		// Notepad++ Legacy: SHCreateItemFromParsingName is in Windows Vista and later, as IFileDialog is,
+		// so wherever this dialog exists the function does too. It is looked up and not called directly
+		// so that Windows XP, which uses the old dialog, can load the program.
+		typedef HRESULT (WINAPI *SHCREATEITEMFROMPARSINGNAMEFUNC)(PCWSTR pszPath, IBindCtx* pbc, REFIID riid, void** ppv);
+		static const SHCREATEITEMFROMPARSINGNAMEFUNC createItemFromParsingName = []() -> SHCREATEITEMFROMPARSINGNAMEFUNC {
+			HMODULE hShell32 = ::GetModuleHandleW(L"shell32.dll");
+			return hShell32 ? reinterpret_cast<SHCREATEITEMFROMPARSINGNAMEFUNC>(reinterpret_cast<void*>(::GetProcAddress(hShell32, "SHCreateItemFromParsingName"))) : nullptr;
+		}();
+		if (!createItemFromParsingName)
+			return false;
+
 		com_ptr<IShellItem> shellItem;
-		HRESULT hr = SHCreateItemFromParsingName(path,
+		HRESULT hr = createItemFromParsingName(path,
 			nullptr,
 			IID_PPV_ARGS(&shellItem));
 		if (SUCCEEDED(hr) && shellItem && !::doesDirectoryExist(path))

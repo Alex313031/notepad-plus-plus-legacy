@@ -252,7 +252,16 @@ LOGFONT DPIManagerV2::getDefaultGUIFontForDpi(UINT dpi, WORD fontSize, FontType 
 
 void DPIManagerV2::loadIcon(HINSTANCE hinst, const wchar_t* pszName, int cx, int cy, HICON* phico, UINT fuLoad)
 {
-	if (::LoadIconWithScaleDown(hinst, pszName, cx, cy, phico) != S_OK)
+	// Notepad++ Legacy: LoadIconWithScaleDown is in comctl32 version 6 of Windows Vista and later.
+	// It is looked up and not called directly, so that Windows XP can load the program;
+	// there the icon comes from LoadImage below, as it does whenever the function fails.
+	typedef HRESULT (WINAPI *LOADICONWITHSCALEDOWNFUNC)(HINSTANCE hinst, PCWSTR pszName, int cx, int cy, HICON* phico);
+	static const LOADICONWITHSCALEDOWNFUNC loadIconWithScaleDown = []() -> LOADICONWITHSCALEDOWNFUNC {
+		HMODULE hComctl32 = ::GetModuleHandleW(L"comctl32.dll");
+		return hComctl32 ? reinterpret_cast<LOADICONWITHSCALEDOWNFUNC>(reinterpret_cast<void*>(::GetProcAddress(hComctl32, "LoadIconWithScaleDown"))) : nullptr;
+	}();
+
+	if (!loadIconWithScaleDown || loadIconWithScaleDown(hinst, pszName, cx, cy, phico) != S_OK)
 	{
 		*phico = static_cast<HICON>(::LoadImage(hinst, pszName, IMAGE_ICON, cx, cy, fuLoad));
 	}

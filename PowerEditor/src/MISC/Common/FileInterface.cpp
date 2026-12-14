@@ -21,6 +21,43 @@
 
 using namespace std;
 
+// Notepad++ Legacy: whether the existing file fname can have Alternate Data Streams, which
+// decides how it is opened for writing: truncated, which keeps them, or created anew, which does not.
+//
+// FindFirstStreamW answers that, but it is in Windows Vista and later (and Server 2003), so it is
+// looked up and not called directly, which lets Windows XP load the program. It succeeds for any
+// file on a file system that has streams, the file's own data being a stream too, and fails where
+// there are none. Without the function the same question is put to the volume the file is on.
+static bool canHaveAlternateDataStreams(const wchar_t* fname)
+{
+	typedef HANDLE (WINAPI *FINDFIRSTSTREAMWFUNC)(LPCWSTR lpFileName, STREAM_INFO_LEVELS InfoLevel, LPVOID lpFindStreamData, DWORD dwFlags);
+	static const FINDFIRSTSTREAMWFUNC findFirstStream = []() -> FINDFIRSTSTREAMWFUNC {
+		HMODULE hKernel32 = ::GetModuleHandleW(L"kernel32.dll");
+		return hKernel32 ? reinterpret_cast<FINDFIRSTSTREAMWFUNC>(reinterpret_cast<void*>(::GetProcAddress(hKernel32, "FindFirstStreamW"))) : nullptr;
+	}();
+
+	if (findFirstStream)
+	{
+		WIN32_FIND_STREAM_DATA findData;
+		HANDLE hFind = findFirstStream(fname, FindStreamInfoStandard, &findData, 0);
+		if (hFind == INVALID_HANDLE_VALUE)
+			return false;
+
+		::FindClose(hFind);
+		return true;
+	}
+
+	wchar_t volumeRoot[MAX_PATH]{};
+	if (!::GetVolumePathNameW(fname, volumeRoot, MAX_PATH))
+		return false;
+
+	DWORD fileSystemFlags = 0;
+	if (!::GetVolumeInformationW(volumeRoot, nullptr, 0, nullptr, nullptr, &fileSystemFlags, nullptr, 0))
+		return false;
+
+	return (fileSystemFlags & FILE_NAMED_STREAMS) != 0;
+}
+
 Win32_IO_File::Win32_IO_File(const wchar_t *fname)
 {
 	if (fname)
@@ -42,12 +79,9 @@ Win32_IO_File::Win32_IO_File(const wchar_t *fname)
 		if (fileExists)
 		{
 			// Check the existence of Alternate Data Streams
-			WIN32_FIND_STREAM_DATA findData;
-			HANDLE hFind = FindFirstStreamW(fname, FindStreamInfoStandard, &findData, 0);
-			if (hFind != INVALID_HANDLE_VALUE) // Alternate Data Streams found
+			if (canHaveAlternateDataStreams(fname)) // Alternate Data Streams found
 			{
 				dispParam = TRUNCATE_EXISTING;
-				FindClose(hFind);
 			}
 		}
 		else

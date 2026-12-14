@@ -2353,8 +2353,14 @@ bool isCoreWindows()
 	osviex.dwOSVersionInfoSize = sizeof(OSVERSIONINFOEXW);
 	if (::GetVersionEx(reinterpret_cast<LPOSVERSIONINFOW>(&osviex)))
 	{
+		// Notepad++ Legacy: GetProductInfo is in Windows Vista and later, and is looked up so that
+		// Windows XP can load the program. Without it this is not a Core Windows: there was none before Server 2008.
+		typedef BOOL (WINAPI *GETPRODUCTINFOFUNC)(DWORD dwOSMajorVersion, DWORD dwOSMinorVersion, DWORD dwSpMajorVersion, DWORD dwSpMinorVersion, PDWORD pdwReturnedProductType);
+		HMODULE hKernel32 = ::GetModuleHandleW(L"kernel32.dll");
+		GETPRODUCTINFOFUNC getProductInfo = hKernel32 ? reinterpret_cast<GETPRODUCTINFOFUNC>(reinterpret_cast<void*>(::GetProcAddress(hKernel32, "GetProductInfo"))) : nullptr;
+
 		DWORD dwReturnedProductType = 0;
-		if (::GetProductInfo(osviex.dwMajorVersion, osviex.dwMinorVersion, osviex.wServicePackMajor, osviex.wServicePackMinor, &dwReturnedProductType))
+		if (getProductInfo && getProductInfo(osviex.dwMajorVersion, osviex.dwMinorVersion, osviex.wServicePackMajor, osviex.wServicePackMinor, &dwReturnedProductType))
 		{
 			switch (dwReturnedProductType)
 			{
