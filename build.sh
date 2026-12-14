@@ -43,7 +43,7 @@ GENERATED_HEADER="${HERE}/PowerEditor/src/NppLibsVersion.h"
 # library for each target.
 WINWRAP_URL="https://github.com/Alex313031/winwrap.git"
 # The commit of winwrap this tree is built against. Roll it by hand.
-WINWRAP_REV="11af8536e8d70ced6415f32b6091b2f63a4bc116"
+WINWRAP_REV="7a58069efad91a7a558fef79996e724702ef56f2"
 WINWRAP_PATH="${HERE}/third_party/winwrap"
 # What the build calls the winwrap it used: the pinned commit, unless the
 # checkout has been modified.
