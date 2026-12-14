@@ -30,10 +30,20 @@
 #if !defined(NOMINMAX)
 #define NOMINMAX
 #endif
-#undef _WIN32_WINNT
-#define _WIN32_WINNT 0x0A00
-#undef WINVER
-#define WINVER 0x0A00
+// Legacy Windows: default to the Windows 2000 API level unless the build says otherwise
+#ifdef WIN_TARGET
+ #undef _WIN32_WINNT
+ #undef WINVER
+ #define _WIN32_WINNT WIN_TARGET
+ #define WINVER WIN_TARGET
+#else
+ #ifndef _WIN32_WINNT
+  #define _WIN32_WINNT 0x0500
+ #endif
+ #ifndef WINVER
+  #define WINVER 0x0500
+ #endif
+#endif
 #define WIN32_LEAN_AND_MEAN 1
 #include <windows.h>
 #include <commctrl.h>

@@ -26,6 +26,7 @@ $(DIR_O)/PlatWin.o: \
 	../src/UniConversion.h \
 	../src/DBCS.h \
 	WinTypes.h \
+	LegacyWin.h \
 	PlatWin.h \
 	ListBox.h \
 	SurfaceD2D.h
@@ -76,6 +77,7 @@ $(DIR_O)/ScintillaWin.o: \
 	../src/AutoComplete.h \
 	../src/ScintillaBase.h \
 	WinTypes.h \
+	LegacyWin.h \
 	PlatWin.h \
 	SurfaceD2D.h \
 	HanjaDic.h \
@@ -103,6 +105,7 @@ $(DIR_O)/SurfaceGDI.o: \
 	../src/UniConversion.h \
 	../src/DBCS.h \
 	WinTypes.h \
+	LegacyWin.h \
 	PlatWin.h \
 	SurfaceGDI.h
 $(DIR_O)/AutoComplete.o: \
