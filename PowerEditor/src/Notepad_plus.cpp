@@ -275,6 +275,10 @@ LRESULT Notepad_plus::init(HWND hwnd)
 
 	// Menu
 	_mainMenuHandle = ::GetMenu(hwnd);
+
+	// Notepad++ Legacy: the symbols in the menus that Windows XP's menu font does not have
+	legacySymbolsForMenu(_mainMenuHandle);
+
 	int langPos2BeRemoved = MENUINDEX_LANGUAGE + 1;
 	if (nppGUI._isLangMenuCompact)
 		langPos2BeRemoved = MENUINDEX_LANGUAGE;

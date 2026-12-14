@@ -284,6 +284,22 @@ bool isCoreWindows();
 // ERROR_INVALID_PARAMETER. There the DLL is loaded by its full path, which finds the same file.
 HMODULE loadSystemLibrary(const wchar_t* dllName);
 
+// Notepad++ Legacy: Notepad++ uses symbols as button and menu texts, such as the three at the
+// right of the menu bar, that the fonts of Windows before Vista do not all have. A character a
+// font lacks is shown as an empty box. These functions replace such a symbol with the nearest
+// character the font in question does have, and only when it lacks the symbol. From Windows
+// Vista on they change nothing: there a missing character is taken from another font.
+//
+// The text, as it should be shown with the font selected in hdc, or with hFont. A null hFont
+// is the font of menus.
+std::wstring legacySymbols(HDC hdc, const wchar_t* text);
+std::wstring legacySymbols(HFONT hFont, const wchar_t* text);
+// The same for the text a control already has, for every control of a dialog, and for every
+// item of a menu and its submenus.
+void legacySymbolsForWindow(HWND hwnd);
+void legacySymbolsForDialog(HWND hDlg);
+void legacySymbolsForMenu(HMENU hMenu);
+
 
 class ControlInfoTip final
 {

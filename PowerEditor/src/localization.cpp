@@ -472,6 +472,9 @@ void NativeLangSpeaker::changeMenuLang(HMENU menuHandle) const
 		const wchar_t* nameW = wmc.char2wchar(name, _nativeLangEncoding);
 		::ModifyMenu(hMenu, pos, MF_BYPOSITION, 0, nameW);
 	}
+
+	// Notepad++ Legacy: and the same for the menu font
+	legacySymbolsForMenu(menuHandle);
 }
 
 
@@ -1316,6 +1319,9 @@ bool NativeLangSpeaker::changeDlgLang(HWND hDlg, const char* dlgTagName, char* t
 			::SendMessage(hCombo, CB_SETCURSEL, selIndex, 0);
 		}
 	}
+	// Notepad++ Legacy: a translation may bring back the symbols the dialog's font does not have
+	legacySymbolsForDialog(hDlg);
+
 	return true;
 }
 

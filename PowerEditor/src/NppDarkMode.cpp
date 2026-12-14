@@ -2138,8 +2138,8 @@ namespace NppDarkMode
 			{
 				const auto clrText = isDisabled ? NppDarkMode::getDisabledTextColor() : (isHot ? NppDarkMode::getTextColor() : NppDarkMode::getDarkerTextColor());
 				::SetTextColor(hdc, clrText);
-				wchar_t arrow[] = L"˅";
-				::DrawText(hdc, arrow, -1, &rcArrow, DT_NOPREFIX | DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOCLIP);
+				const std::wstring arrow = legacySymbols(hdc, L"˅");
+				::DrawText(hdc, arrow.c_str(), -1, &rcArrow, DT_NOPREFIX | DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOCLIP);
 			}
 		}
 
@@ -2711,11 +2711,11 @@ namespace NppDarkMode
 		const LONG offset = upDownData._isHorizontal ? DPIManagerV2::scale(1, ::GetParent(hWnd)) : 0;
 		RECT rcTectPrev{ upDownData._rcPrev.left, upDownData._rcPrev.top, upDownData._rcPrev.right, upDownData._rcPrev.bottom - offset };
 		::SetTextColor(hdc, isHotPrev ? NppDarkMode::getTextColor() : clrText);
-		::DrawText(hdc, upDownData._isHorizontal ? L"<" : L"˄", -1, &rcTectPrev, dtFlags);
+		::DrawText(hdc, upDownData._isHorizontal ? L"<" : legacySymbols(hdc, L"˄").c_str(), -1, &rcTectPrev, dtFlags);
 
 		RECT rcTectNext{ upDownData._rcNext.left + offset, upDownData._rcNext.top, upDownData._rcNext.right, upDownData._rcNext.bottom - offset };
 		::SetTextColor(hdc, isHotNext ? NppDarkMode::getTextColor() : clrText);
-		::DrawText(hdc, upDownData._isHorizontal ? L">" : L"˅", -1, &rcTectNext, dtFlags);
+		::DrawText(hdc, upDownData._isHorizontal ? L">" : legacySymbols(hdc, L"˅").c_str(), -1, &rcTectNext, dtFlags);
 
 		::SelectObject(hdc, holdFont);
 	}

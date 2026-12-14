@@ -575,7 +575,7 @@ void DockingCont::drawCaptionItem(DRAWITEMSTRUCT *pDrawItemStruct)
 			::SetTextColor(hDc, RGB(0xFF, 0xFF, 0xFF));
 		}
 
-		::DrawText(hDc, L"✕", 1, &rc, DT_VCENTER | DT_CENTER | DT_SINGLELINE);
+		::DrawText(hDc, legacySymbols(hDc, L"✕").c_str(), -1, &rc, DT_VCENTER | DT_CENTER | DT_SINGLELINE);
 		::SelectObject(hDc, hOld);
 	}
 	else

@@ -2385,7 +2385,7 @@ LRESULT Notepad_plus::process(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPa
 
 								::SetBkMode(nmtbcd->nmcd.hdc, TRANSPARENT);
 								::SetTextColor(nmtbcd->nmcd.hdc, clrArrow);
-								::DrawText(nmtbcd->nmcd.hdc, L"⏷", -1, &rcArrow, DT_NOPREFIX | DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOCLIP);
+								::DrawText(nmtbcd->nmcd.hdc, legacySymbols(nmtbcd->nmcd.hdc, L"⏷").c_str(), -1, &rcArrow, DT_NOPREFIX | DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOCLIP);
 								::SelectObject(nmtbcd->nmcd.hdc, holdFont);
 								::DeleteObject(hFont);
 
@@ -4516,7 +4516,8 @@ LRESULT Notepad_plus::process(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPa
 				for (int i = nbItem - 1; i >= 0; --i)
 				{
 					::GetMenuStringW(_mainMenuHandle, i, buffer, bufferSize, MF_BYPOSITION);
-					if (lstrcmp(buffer, L"✕") == 0 || lstrcmp(buffer, L"▼") == 0 || lstrcmp(buffer, L"＋") == 0)
+					// Notepad++ Legacy: as these three are shown, which before Vista may not be as they are written here
+					if (legacySymbols(static_cast<HFONT>(nullptr), L"✕") == buffer || legacySymbols(static_cast<HFONT>(nullptr), L"▼") == buffer || legacySymbols(static_cast<HFONT>(nullptr), L"＋") == buffer)
 					{
 						::RemoveMenu(_mainMenuHandle, i, MF_BYPOSITION);
 						++nbRemoved;

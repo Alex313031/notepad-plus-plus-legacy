@@ -2340,6 +2340,199 @@ bool isWindowVisibleOnAnyMonitor(const RECT& rectWndIn)
 	return param4InOut.isWndVisibleOut;
 }
 
+namespace
+{
+	// What may stand in for a symbol, best first. The last of each is plain ASCII, which every font has.
+	struct LegacySymbol
+	{
+		wchar_t symbol;
+		const wchar_t* candidates[3];
+	};
+
+	const LegacySymbol legacySymbolTable[] = {
+		{ L'\uFF0B', { L"+", nullptr, nullptr } },                 // fullwidth plus sign
+		{ L'\u2715', { L"\u00D7", L"x", nullptr } },               // multiplication x: multiplication sign
+		{ L'\u25B2', { L"^", nullptr, nullptr } },                 // black up-pointing triangle
+		{ L'\u25BC', { L"v", nullptr, nullptr } },                 // black down-pointing triangle
+		{ L'\u25B3', { L"\u25B2", L"^", nullptr } },               // white up-pointing triangle: black one
+		{ L'\u25BD', { L"\u25BC", L"v", nullptr } },               // white down-pointing triangle: black one
+		{ L'\u23F7', { L"\u25BC", L"v", nullptr } },               // black medium down-pointing triangle
+		{ L'\u02C4', { L"^", nullptr, nullptr } },                 // modifier letter up arrowhead
+		{ L'\u02C5', { L"v", nullptr, nullptr } },                 // modifier letter down arrowhead
+		{ L'\u21C5', { L"\u2195", L"^v", nullptr } },              // up arrow left of down arrow: up down arrow
+		{ L'\u21F5', { L"\u2195", L"^v", nullptr } },              // down arrow left of up arrow: up down arrow
+		{ L'\u2935', { L"\u2193", L"v", nullptr } },               // arrow curving down: down arrow
+		{ L'\u2934', { L"\u2191", L"^", nullptr } },               // arrow curving up: up arrow
+		{ L'\u25CF', { L"\u2022", L"*", nullptr } },               // black circle: bullet
+		{ L'\u2588', { L"#", nullptr, nullptr } },                 // full block
+		{ L'\u2265', { L">=", nullptr, nullptr } },                // greater-than or equal to
+		{ L'\u2011', { L"-", nullptr, nullptr } },                 // non-breaking hyphen
+	};
+
+	const LegacySymbol* findLegacySymbol(wchar_t ch)
+	{
+		for (const auto& entry : legacySymbolTable)
+		{
+			if (entry.symbol == ch)
+				return &entry;
+		}
+		return nullptr;
+	}
+
+	// Whether the font selected in hdc has a glyph for every character of text.
+	// Only the font itself is asked: on the Windows this is for, nothing else supplies a character.
+	bool fontHasAll(HDC hdc, const wchar_t* text)
+	{
+		const int len = lstrlenW(text);
+		for (int i = 0; i < len; ++i)
+		{
+			if (text[i] < 0x80)
+				continue;
+
+			WORD glyphIndex = 0xFFFF;
+			if (::GetGlyphIndicesW(hdc, text + i, 1, &glyphIndex, GGI_MARK_NONEXISTING_GLYPHS) == GDI_ERROR || glyphIndex == 0xFFFF)
+				return false;
+		}
+		return true;
+	}
+
+	HFONT getMenuFont()
+	{
+		static HFONT hMenuFont = nullptr; // kept for as long as the program runs
+		if (!hMenuFont)
+		{
+			NONCLIENTMETRICS ncm{};
+			ncm.cbSize = nonClientMetricsSize();
+			if (::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, ncm.cbSize, &ncm, 0))
+				hMenuFont = ::CreateFontIndirectW(&ncm.lfMenuFont);
+		}
+		return hMenuFont ? hMenuFont : static_cast<HFONT>(::GetStockObject(DEFAULT_GUI_FONT));
+	}
+}
+
+std::wstring legacySymbols(HDC hdc, const wchar_t* text)
+{
+	if (!text)
+		return {};
+
+	std::wstring result = text;
+	if (isWindowsVistaOrLater() || !hdc)
+		return result;
+
+	std::wstring shown;
+	bool isChanged = false;
+	for (const wchar_t ch : result)
+	{
+		const LegacySymbol* entry = findLegacySymbol(ch);
+		const wchar_t single[2] = { ch, L'\0' };
+		if (!entry || fontHasAll(hdc, single))
+		{
+			shown += ch;
+			continue;
+		}
+
+		for (const wchar_t* candidate : entry->candidates)
+		{
+			if (candidate && fontHasAll(hdc, candidate))
+			{
+				shown += candidate;
+				isChanged = true;
+				break;
+			}
+		}
+	}
+	return isChanged ? shown : result;
+}
+
+std::wstring legacySymbols(HFONT hFont, const wchar_t* text)
+{
+	if (!text)
+		return {};
+
+	if (isWindowsVistaOrLater())
+		return text;
+
+	HDC hdc = ::CreateCompatibleDC(nullptr);
+	if (!hdc)
+		return text;
+
+	HGDIOBJ hOldFont = ::SelectObject(hdc, hFont ? hFont : getMenuFont());
+	std::wstring result = legacySymbols(hdc, text);
+	::SelectObject(hdc, hOldFont);
+	::DeleteDC(hdc);
+	return result;
+}
+
+void legacySymbolsForWindow(HWND hwnd)
+{
+	if (isWindowsVistaOrLater() || !hwnd)
+		return;
+
+	const int len = ::GetWindowTextLengthW(hwnd);
+	if (len <= 0)
+		return;
+
+	std::wstring text(static_cast<size_t>(len) + 1, L'\0');
+	::GetWindowTextW(hwnd, text.data(), len + 1);
+	text.resize(lstrlenW(text.c_str()));
+
+	HFONT hFont = reinterpret_cast<HFONT>(::SendMessage(hwnd, WM_GETFONT, 0, 0));
+	if (!hFont)
+		hFont = static_cast<HFONT>(::GetStockObject(DEFAULT_GUI_FONT));
+
+	const std::wstring shown = legacySymbols(hFont, text.c_str());
+	if (shown != text)
+		::SetWindowTextW(hwnd, shown.c_str());
+}
+
+static BOOL CALLBACK legacySymbolsForChild(HWND hChild, LPARAM /*lParam*/)
+{
+	wchar_t className[32]{};
+	::GetClassNameW(hChild, className, 32);
+	if (lstrcmpiW(className, WC_BUTTONW) == 0 || lstrcmpiW(className, WC_STATICW) == 0)
+		legacySymbolsForWindow(hChild);
+	return TRUE;
+}
+
+void legacySymbolsForDialog(HWND hDlg)
+{
+	if (isWindowsVistaOrLater() || !hDlg)
+		return;
+
+	// only what the user reads as a label: buttons of every kind and static texts.
+	// What the user types into, or picks from, is left alone.
+	::EnumChildWindows(hDlg, legacySymbolsForChild, 0);
+}
+
+void legacySymbolsForMenu(HMENU hMenu)
+{
+	if (isWindowsVistaOrLater() || !hMenu)
+		return;
+
+	const int nbItem = ::GetMenuItemCount(hMenu);
+	for (int i = 0; i < nbItem; ++i)
+	{
+		wchar_t text[256]{};
+		if (::GetMenuStringW(hMenu, i, text, 256, MF_BYPOSITION) > 0)
+		{
+			const std::wstring shown = legacySymbols(static_cast<HFONT>(nullptr), text);
+			if (shown != text)
+			{
+				// only the text: the item keeps its command or its submenu, its state and its place
+				MENUITEMINFOW mii{};
+				mii.cbSize = sizeof(MENUITEMINFOW);
+				mii.fMask = MIIM_STRING;
+				mii.dwTypeData = const_cast<wchar_t*>(shown.c_str());
+				::SetMenuItemInfoW(hMenu, i, TRUE, &mii);
+			}
+		}
+
+		HMENU hSubMenu = ::GetSubMenu(hMenu, i);
+		if (hSubMenu)
+			legacySymbolsForMenu(hSubMenu);
+	}
+}
+
 HMODULE loadSystemLibrary(const wchar_t* dllName)
 {
 	HMODULE hDll = ::LoadLibraryExW(dllName, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);

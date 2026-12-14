@@ -551,6 +551,9 @@ intptr_t CALLBACK StaticDialog::dlgProc(HWND hwnd, UINT message, WPARAM wParam, 
 			::GetWindowRect(hwnd, &(pStaticDlg->_rc));
 			pStaticDlg->run_dlgProc(message, wParam, lParam);
 
+			// Notepad++ Legacy: the symbols on buttons and labels that the dialog's font does not have
+			legacySymbolsForDialog(hwnd);
+
 			return TRUE;
 		}
 

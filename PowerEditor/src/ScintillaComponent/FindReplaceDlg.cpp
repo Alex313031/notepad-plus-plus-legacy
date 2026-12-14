@@ -1836,9 +1836,9 @@ intptr_t CALLBACK FindReplaceDlg::run_dlgProc(UINT message, WPARAM wParam, LPARA
 						if (!_swapPopupMenu.isCreated())
 						{
 							vector<MenuItemUnit> itemUnitArray;
-							itemUnitArray.push_back(MenuItemUnit(IDC_SWAP_FIND_REPLACE, L"⇅ Swap Find with Replace"));
-							itemUnitArray.push_back(MenuItemUnit(IDC_COPY_FIND2REPLACE, L"⤵ Copy from Find to Replace"));
-							itemUnitArray.push_back(MenuItemUnit(IDC_COPY_REPLACE2FIND, L"⤴ Copy from Replace to Find"));
+							itemUnitArray.push_back(MenuItemUnit(IDC_SWAP_FIND_REPLACE, legacySymbols(static_cast<HFONT>(nullptr), L"⇅ Swap Find with Replace")));
+							itemUnitArray.push_back(MenuItemUnit(IDC_COPY_FIND2REPLACE, legacySymbols(static_cast<HFONT>(nullptr), L"⤵ Copy from Find to Replace")));
+							itemUnitArray.push_back(MenuItemUnit(IDC_COPY_REPLACE2FIND, legacySymbols(static_cast<HFONT>(nullptr), L"⤴ Copy from Replace to Find")));
 
 							NativeLangSpeaker* pNativeSpeaker = (NppParameters::getInstance()).getNativeLangSpeaker();
 							for (auto&& i : itemUnitArray)
@@ -2232,6 +2232,7 @@ intptr_t CALLBACK FindReplaceDlg::run_dlgProc(UINT message, WPARAM wParam, LPARA
 						_swapButtonStatus = swap;
 						::SetWindowTextW(_hSwapButton, L"⇅");
 						::SendMessage(_hSwapButton, WM_SETFONT, reinterpret_cast<WPARAM>(_hLargerBolderFont), MAKELPARAM(TRUE, 0));
+						legacySymbolsForWindow(_hSwapButton); // Notepad++ Legacy
 					}
 					::SendMessage(_hSelf, WM_COMMAND, IDD_FINDREPLACE_SWAP_BUTTON, 0);
 					return TRUE;
@@ -2244,6 +2245,7 @@ intptr_t CALLBACK FindReplaceDlg::run_dlgProc(UINT message, WPARAM wParam, LPARA
 						_swapButtonStatus = down;
 						::SetWindowTextW(_hSwapButton, L"⤵");
 						::SendMessage(_hSwapButton, WM_SETFONT, reinterpret_cast<WPARAM>(_hLargerBolderFont), MAKELPARAM(TRUE, 0));
+						legacySymbolsForWindow(_hSwapButton); // Notepad++ Legacy
 					}
 					::SendMessage(_hSelf, WM_COMMAND, IDD_FINDREPLACE_SWAP_BUTTON, 0);
 					return TRUE;
@@ -2256,6 +2258,7 @@ intptr_t CALLBACK FindReplaceDlg::run_dlgProc(UINT message, WPARAM wParam, LPARA
 						_swapButtonStatus = up;
 						::SetWindowTextW(_hSwapButton, L"⤴");
 						::SendMessage(_hSwapButton, WM_SETFONT, reinterpret_cast<WPARAM>(_hLargerBolderFont), MAKELPARAM(TRUE, 0));
+						legacySymbolsForWindow(_hSwapButton); // Notepad++ Legacy
 					}
 					::SendMessage(_hSelf, WM_COMMAND, IDD_FINDREPLACE_SWAP_BUTTON, 0);
 					return TRUE;
@@ -3005,6 +3008,7 @@ intptr_t CALLBACK FindReplaceDlg::run_dlgProc(UINT message, WPARAM wParam, LPARA
 					hideOrShowCtrl4reduceOrNormalMode(dlgT);
 
 					::SetDlgItemText(_hSelf, IDD_RESIZE_TOGGLE_BUTTON, isLessModeOn ? L"˅" : L"˄");
+					legacySymbolsForWindow(::GetDlgItem(_hSelf, IDD_RESIZE_TOGGLE_BUTTON)); // Notepad++ Legacy
 
 					::SetWindowPos(_hSelf, nullptr, 0, 0, w, dlgH, SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED);
 

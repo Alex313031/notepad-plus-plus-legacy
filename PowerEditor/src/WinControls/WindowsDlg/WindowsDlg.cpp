@@ -785,27 +785,32 @@ BOOL WindowsDlg::onInitDialog()
 	NativeLangSpeaker *pNativeSpeaker = (NppParameters::getInstance()).getNativeLangSpeaker();
 
 	columnText = L"⇵ " + pNativeSpeaker->getAttrNameStr(L"Name", WD_ROOTNODE, WD_CLMNNAME);
+	columnText = legacySymbols(reinterpret_cast<HFONT>(::SendMessage(_hList, WM_GETFONT, 0, 0)), columnText.c_str()); // Notepad++ Legacy
 	lvColumn.pszText = columnText.data();
 	lvColumn.cx = width / 4;
 	::SendMessage(_hList, LVM_INSERTCOLUMN, 0, reinterpret_cast<LPARAM>(&lvColumn));
 
 	columnText = L"⇵ " + pNativeSpeaker->getAttrNameStr(L"Path", WD_ROOTNODE, WD_CLMNPATH);
+	columnText = legacySymbols(reinterpret_cast<HFONT>(::SendMessage(_hList, WM_GETFONT, 0, 0)), columnText.c_str()); // Notepad++ Legacy
 	lvColumn.pszText = columnText.data();
 	lvColumn.cx = 300;
 	::SendMessage(_hList, LVM_INSERTCOLUMN, 1, reinterpret_cast<LPARAM>(&lvColumn));
 
 	lvColumn.fmt = LVCFMT_CENTER;
 	columnText = L"⇵ " + pNativeSpeaker->getAttrNameStr(L"Type", WD_ROOTNODE, WD_CLMNTYPE);
+	columnText = legacySymbols(reinterpret_cast<HFONT>(::SendMessage(_hList, WM_GETFONT, 0, 0)), columnText.c_str()); // Notepad++ Legacy
 	lvColumn.pszText = columnText.data();
 	lvColumn.cx = 100;
 	::SendMessage(_hList, LVM_INSERTCOLUMN, 2, reinterpret_cast<LPARAM>(&lvColumn));
 
 	columnText = L"⇵ " + pNativeSpeaker->getAttrNameStr(L"Size", WD_ROOTNODE, WD_CLMNSIZE);
+	columnText = legacySymbols(reinterpret_cast<HFONT>(::SendMessage(_hList, WM_GETFONT, 0, 0)), columnText.c_str()); // Notepad++ Legacy
 	lvColumn.pszText = columnText.data();
 	lvColumn.cx = 100;
 	::SendMessage(_hList, LVM_INSERTCOLUMN, 3, reinterpret_cast<LPARAM>(&lvColumn));
 
 	columnText = L"⇵ " + pNativeSpeaker->getAttrNameStr(L"Modified time", WD_ROOTNODE, WD_CLMNDT);
+	columnText = legacySymbols(reinterpret_cast<HFONT>(::SendMessage(_hList, WM_GETFONT, 0, 0)), columnText.c_str()); // Notepad++ Legacy
 	lvColumn.pszText = columnText.data();
 	lvColumn.cx = 120;
 	::SendMessage(_hList, LVM_INSERTCOLUMN, 4, reinterpret_cast<LPARAM>(&lvColumn));
@@ -848,6 +853,7 @@ void WindowsDlg::updateColumnNames() const
 	{
 		columnText = L"▽ " + columnText;
 	}
+	columnText = legacySymbols(reinterpret_cast<HFONT>(::SendMessage(_hList, WM_GETFONT, 0, 0)), columnText.c_str()); // Notepad++ Legacy
 	lvColumn.pszText = columnText.data();
 	lvColumn.cx = static_cast<int>(SendMessage(_hList, LVM_GETCOLUMNWIDTH, 0, 0));
 	::SendMessage(_hList, LVM_SETCOLUMN, 0, reinterpret_cast<LPARAM>(&lvColumn));
@@ -865,6 +871,7 @@ void WindowsDlg::updateColumnNames() const
 	{
 		columnText = L"▽ " + columnText;
 	}
+	columnText = legacySymbols(reinterpret_cast<HFONT>(::SendMessage(_hList, WM_GETFONT, 0, 0)), columnText.c_str()); // Notepad++ Legacy
 	lvColumn.pszText = columnText.data();
 	lvColumn.cx = static_cast<int>(SendMessage(_hList, LVM_GETCOLUMNWIDTH, 1, 0));
 	::SendMessage(_hList, LVM_SETCOLUMN, 1, reinterpret_cast<LPARAM>(&lvColumn));
@@ -883,6 +890,7 @@ void WindowsDlg::updateColumnNames() const
 	{
 		columnText = L"▽ " + columnText;
 	}
+	columnText = legacySymbols(reinterpret_cast<HFONT>(::SendMessage(_hList, WM_GETFONT, 0, 0)), columnText.c_str()); // Notepad++ Legacy
 	lvColumn.pszText = columnText.data();
 	lvColumn.cx = static_cast<int>(SendMessage(_hList, LVM_GETCOLUMNWIDTH, 2, 0));
 	::SendMessage(_hList, LVM_SETCOLUMN, 2, reinterpret_cast<LPARAM>(&lvColumn));
@@ -900,6 +908,7 @@ void WindowsDlg::updateColumnNames() const
 	{
 		columnText = L"▽ " + columnText;
 	}
+	columnText = legacySymbols(reinterpret_cast<HFONT>(::SendMessage(_hList, WM_GETFONT, 0, 0)), columnText.c_str()); // Notepad++ Legacy
 	lvColumn.pszText = columnText.data();
 	lvColumn.cx = static_cast<int>(SendMessage(_hList, LVM_GETCOLUMNWIDTH, 3, 0));
 	::SendMessage(_hList, LVM_SETCOLUMN, 3, reinterpret_cast<LPARAM>(&lvColumn));
@@ -919,6 +928,7 @@ void WindowsDlg::updateColumnNames() const
 	{
 		columnText = L"▽ " + columnText;
 	}
+	columnText = legacySymbols(reinterpret_cast<HFONT>(::SendMessage(_hList, WM_GETFONT, 0, 0)), columnText.c_str()); // Notepad++ Legacy
 	lvColumn.pszText = columnText.data();
 	lvColumn.cx = static_cast<int>(SendMessage(_hList, LVM_GETCOLUMNWIDTH, 4, 0));
 	::SendMessage(_hList, LVM_SETCOLUMN, 4, reinterpret_cast<LPARAM>(&lvColumn));
