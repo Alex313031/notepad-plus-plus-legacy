@@ -1,0 +1,196 @@
+# Builds Notepad++ Legacy with build.sh, for x86 and x64 in a job each,
+# uploads each package as an artifact of the run, and rolls the "ci-build"
+# prerelease to the two.
+#
+# A cross build on Linux, with the MinGW toolchains from
+# https://github.com/Alex313031/mingw-build, not the distribution's:
+#
+#   x86   the i686 toolchain. The result needs Windows XP.
+#   x64   the x64 toolchain. The result needs Windows XP x64 Edition or
+#         Windows Server 2003 x64.
+#
+# build.sh fetches winwrap itself, at the commit it pins, links it in, and
+# checks afterwards that notepad++.exe takes its functions from it.
+#
+# Manual only. Upstream's CI_build.yml is what runs on every push.
+
+name: Build Notepad++ Legacy (MinGW)
+
+on:
+  workflow_dispatch:
+
+# Cancel a superseded run of the same branch.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# The build only reads the repository. The publish job below widens this for
+# itself.
+permissions:
+  contents: read
+
+# Update MinGW version here
+env:
+  MINGW_BASE_URL: https://github.com/Alex313031/mingw-build/releases/download/20261212
+
+jobs:
+  build:
+    name: MinGW ${{ matrix.arch }} Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      # One target failing does not stop the other, so that a run shows
+      # whether a problem is in both.
+      fail-fast: false
+      matrix:
+        include:
+          # arch       what build.sh calls it: ./build.sh <arch>
+          # toolchain  mingw_gcc_linux_<toolchain>.zip, which unpacks to a
+          #            directory of that name
+          # triple     the prefix of the tools in its bin directory
+          # target     what build.sh names the package after:
+          #            Release/npp_<target>_<version>/
+          - arch: x86
+            toolchain: i686
+            triple: i686-w64-mingw32
+            target: win32
+          - arch: x64
+            toolchain: x64
+            triple: x86_64-w64-mingw32
+            target: win64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Get Notepad++ Version Info
+        id: version
+        run: |
+          VERSION=$(sed -n 's/^#define VERSION_PRODUCT_VALUE L"\([0-9.]*\).*/\1/p' PowerEditor/src/resource.h | head -1)
+          [ -n "$VERSION" ] || { echo "ERROR: no version in resource.h" >&2; exit 1; }
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "short=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+
+      # make, git, python3, wget and unzip are already on the runner image,
+      # and the toolchains only need libzstd from the host, so nothing is
+      # installed.
+      - name: Download MinGW (${{ matrix.toolchain }})
+        run: |
+          wget --no-verbose "${MINGW_BASE_URL}/mingw_gcc_linux_${{ matrix.toolchain }}.zip"
+          unzip -q -o "mingw_gcc_linux_${{ matrix.toolchain }}.zip" -d "$HOME"
+          rm -f "mingw_gcc_linux_${{ matrix.toolchain }}.zip"
+          # Fail here, not in the middle of the build, if the compiler cannot
+          # run on this runner or the archive is laid out differently.
+          "$HOME/${{ matrix.toolchain }}/bin/${{ matrix.triple }}-g++" --version
+          echo "$HOME/${{ matrix.toolchain }}/bin" >> "$GITHUB_PATH"
+
+      # Builds winwrap, Scintilla, Lexilla and Notepad++ into out/Release/,
+      # and packages the result as Release/npp_<target>_<version>/.
+      - name: Build ${{ matrix.arch }}
+        run: |
+          ./build.sh ${{ matrix.arch }} --package
+          [ -f "Release/npp_${{ matrix.target }}_${{ steps.version.outputs.version }}/notepad++.exe" ]
+
+      # The script only shows the end of the log when a build fails, so keep
+      # the whole log in that case.
+      - name: Upload Build Log
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: log-mingw-${{ matrix.arch }}
+          path: out/build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # Release/ holds the one package directory, so the artifact is a zip
+      # with npp_<target>_<version>/ at its top: ready to unpack and run, and
+      # what the publish job takes its files from.
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: npp-legacy_${{ steps.version.outputs.version }}_${{ matrix.target }}_${{ steps.version.outputs.short }}
+          path: Release/
+          compression-level: 9
+          if-no-files-found: error
+
+  # Rolls the fixed "ci-build" prerelease to this commit, so that the latest
+  # build is always at the same address:
+  #   .../releases/download/ci-build/npp-legacy_win32.zip
+  #   .../releases/download/ci-build/npp-legacy_win64.zip
+  #
+  # A job of its own so that only it can write to the repository, and so that
+  # nothing is released unless both builds above passed.
+  #
+  # Only from the default branch, which is "main" here. This workflow is
+  # started by hand on whatever branch is picked, and a run on another one
+  # must not replace the release with something that is not merged.
+  publish:
+    name: Publish CI Build
+    needs: build
+    if: ${{ success() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      # For resource.h, build.sh and git log, all of which go in the notes.
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Each artifact into a directory named after it, which then holds
+      # npp_<target>_<version>/.
+      - name: Download Build Output
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: npp-legacy_*
+
+      # One zip per target, with the package directory as its top level,
+      # under a name without the version, which is fixed, see above. A release
+      # asset is served as it was uploaded, so these are the files people get.
+      - name: Package .zip
+        run: |
+          mkdir -p dist
+          for target in win32 win64; do
+            dir=$(ls -d artifacts/npp-legacy_*_"${target}"_*/npp_"${target}"_* 2>/dev/null | head -1)
+            if [ -z "$dir" ] || [ ! -f "$dir/notepad++.exe" ]; then
+              echo "ERROR: no build output for $target"
+              exit 1
+            fi
+            (cd "$(dirname "$dir")" && zip -q -r -9 "$GITHUB_WORKSPACE/dist/npp-legacy_${target}.zip" "$(basename "$dir")")
+          done
+          ls -la dist
+
+      - name: Upload ci-build Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n 's/^#define VERSION_PRODUCT_VALUE L"\([0-9.]*\).*/\1/p' PowerEditor/src/resource.h | head -1)
+          WINWRAP=$(sed -n 's/^WINWRAP_REV="\([0-9a-f]*\)".*/\1/p' build.sh | head -1)
+          # A header, then the whole commit message.
+          {
+            echo "Automated build of Notepad++ Legacy $VERSION at commit ${{ github.sha }}"
+            echo
+            echo "Built with \`./build.sh <x86|x64> --package\` and MinGW ${MINGW_BASE_URL##*/} from"
+            echo "https://github.com/Alex313031/mingw-build, with"
+            echo "[winwrap](https://github.com/Alex313031/winwrap) ${WINWRAP:0:7} linked in."
+            echo
+            echo "- \`npp-legacy_win32.zip\`: the 32-bit build, for Windows XP and later."
+            echo "- \`npp-legacy_win64.zip\`: the 64-bit build, for Windows XP x64 Edition,"
+            echo "  Windows Server 2003 x64 and later."
+            echo
+            echo "Each is a complete Notepad++ that runs from where it is unpacked;"
+            echo "there is no installer yet."
+            echo
+            echo "----"
+            git log -1 --format='%B'
+          } > release-notes.md
+          # Delete the old release and its tag and make them again at this
+          # commit, so that the tag points at what the files were built from.
+          gh release delete ci-build --cleanup-tag --yes || true
+          gh release create ci-build dist/*.zip \
+            --target "${{ github.sha }}" \
+            --title "CI Build (latest)" \
+            --prerelease \
+            --notes-file release-notes.md
