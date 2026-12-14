@@ -21,7 +21,7 @@ yell() { echo -e "$0: $*" >&2; }
 die()  { yell "${RED}$* ${c0}"; exit 1; }
 
 SCRIPTNAME=$(basename "$0")
-SCRIPTVER="1.1.0"
+SCRIPTVER="1.1.1"
 
 export HERE=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 
@@ -43,8 +43,11 @@ GENERATED_HEADER="${HERE}/PowerEditor/src/NppLibsVersion.h"
 # library for each target.
 WINWRAP_URL="https://github.com/Alex313031/winwrap.git"
 # The commit of winwrap this tree is built against. Roll it by hand.
-WINWRAP_REV="50156961b708c3aecc06a16fdd09108c76feac51"
+WINWRAP_REV="11af8536e8d70ced6415f32b6091b2f63a4bc116"
 WINWRAP_PATH="${HERE}/third_party/winwrap"
+# What the build calls the winwrap it used: the pinned commit, unless the
+# checkout has been modified.
+WINWRAP_LABEL="${WINWRAP_REV:0:7}"
 
 # Toolchain prefix and target settings; select_target sets them.
 CROSS=""
@@ -229,18 +232,20 @@ run_make() {
   return "$status"
 }
 
+# Whether third_party/winwrap is a checkout with uncommitted changes. Such a
+# checkout is built as it is and never moved, so that winwrap can be worked
+# on in place.
+winwrap_is_modified() {
+  [ -d "${WINWRAP_PATH}/.git" ] && \
+      [ -n "$(git -C "$WINWRAP_PATH" status --porcelain 2>/dev/null)" ]
+}
+
 # Brings third_party/winwrap to WINWRAP_REV, by cloning it or by moving an
-# existing checkout. A checkout with uncommitted changes is left alone, so
-# that winwrap can be worked on in place.
+# existing checkout.
 fetch_winwrap() {
   local current=""
   if [ -d "${WINWRAP_PATH}/.git" ]; then
     current="$(git -C "$WINWRAP_PATH" rev-parse HEAD 2>/dev/null || true)"
-    if [ -n "$(git -C "$WINWRAP_PATH" status --porcelain 2>/dev/null)" ]; then
-      log "${YEL}winwrap is at %s with uncommitted changes; using it as it is, not the pinned %s${c0}\n" \
-          "${current:0:7}" "${WINWRAP_REV:0:7}"
-      return 0
-    fi
     if [ "$current" == "$WINWRAP_REV" ]; then
       return 0
     fi
@@ -346,7 +351,7 @@ build_target() {
   mkdir -p "$BUILD_DIR"
 
   if [ "$WANT_WINWRAP" == "1" ]; then
-    execute "Building winwrap ${WINWRAP_REV:0:7}" "Failed to build winwrap" build_winwrap
+    execute "Building winwrap ${WINWRAP_LABEL}" "Failed to build winwrap" build_winwrap
   fi
 
   execute "Building Scintilla, Lexilla and Notepad++" "Build failed" run_make
@@ -510,8 +515,14 @@ if [ "$WANT_WINWRAP" == "1" ]; then
 fi
 TOTAL_STEPS=$(( STEPS_PER_TARGET * ${#TARGETS[@]} ))
 if [ "$WANT_WINWRAP" == "1" ]; then
-  TOTAL_STEPS=$((TOTAL_STEPS + 1))
-  execute "Fetching winwrap ${WINWRAP_REV:0:7}" "Failed to fetch winwrap" fetch_winwrap
+  if winwrap_is_modified; then
+    WINWRAP_LABEL="$(git -C "$WINWRAP_PATH" rev-parse --short HEAD 2>/dev/null || echo unknown), modified"
+    log "${YEL}third_party/winwrap has uncommitted changes; building it as it is, not the pinned %s${c0}\n" \
+        "${WINWRAP_REV:0:7}"
+  else
+    TOTAL_STEPS=$((TOTAL_STEPS + 1))
+    execute "Fetching winwrap ${WINWRAP_REV:0:7}" "Failed to fetch winwrap" fetch_winwrap
+  fi
 fi
 
 for target in "${TARGETS[@]}"; do
