@@ -78,10 +78,36 @@ public:
 		DPIManagerV2::loadIcon(hinst, MAKEINTRESOURCE(IDI_M30ICON), ::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON), icon);
 	}
 
+	// Notepad++ Legacy: AddClipboardFormatListener and RemoveClipboardFormatListener are in
+	// Windows Vista and later. They are looked up and not called directly, so that Windows XP
+	// can load the program. There the window joins the chain of clipboard viewers instead,
+	// which is how a window was told of clipboard changes before Vista: it is sent
+	// WM_DRAWCLIPBOARD where a listener is sent WM_CLIPBOARDUPDATE, and has to pass that
+	// message on to the next viewer in the chain and keep track of which window that is.
+	typedef BOOL (WINAPI *CLIPBOARDFORMATLISTENERFUNC)(HWND hwnd);
+	static CLIPBOARDFORMATLISTENERFUNC getClipboardListenerFunc(const char* name) {
+		HMODULE hUser32 = ::GetModuleHandleW(L"user32.dll");
+		return hUser32 ? reinterpret_cast<CLIPBOARDFORMATLISTENERFUNC>(reinterpret_cast<void*>(::GetProcAddress(hUser32, name))) : nullptr;
+	}
+
 	bool addClipboardListener() {
 		if (!_isClipboardListener)
 		{
-			_isClipboardListener = ::AddClipboardFormatListener(_hSelf);
+			CLIPBOARDFORMATLISTENERFUNC addListener = getClipboardListenerFunc("AddClipboardFormatListener");
+			if (addListener)
+			{
+				_isClipboardListener = addListener(_hSelf);
+			}
+			else
+			{
+				// SetClipboardViewer returns the next viewer, which is NULL when there is none
+				// and also when it fails; only the last error tells the two apart.
+				// It sends WM_DRAWCLIPBOARD to this window before it returns.
+				::SetLastError(ERROR_SUCCESS);
+				_hwndNextClipboardViewer = ::SetClipboardViewer(_hSelf);
+				_isClipboardViewer = (_hwndNextClipboardViewer != nullptr || ::GetLastError() == ERROR_SUCCESS);
+				_isClipboardListener = _isClipboardViewer;
+			}
 #ifndef NDEBUG
 			if (!_isClipboardListener)
 			{
@@ -98,10 +124,22 @@ public:
 		if (_isClipboardListener)
 		{
 			_isClipboardListener = false;
+
+			if (_isClipboardViewer)
+			{
+				_isClipboardViewer = false;
+				::ChangeClipboardChain(_hSelf, _hwndNextClipboardViewer);
+				_hwndNextClipboardViewer = nullptr;
+				return;
+			}
+
+			CLIPBOARDFORMATLISTENERFUNC removeListener = getClipboardListenerFunc("RemoveClipboardFormatListener");
+			if (!removeListener)
+				return;
 #ifdef NDEBUG
-			::RemoveClipboardFormatListener(_hSelf);
+			removeListener(_hSelf);
 #else
-			BOOL bRemoved = ::RemoveClipboardFormatListener(_hSelf);
+			BOOL bRemoved = removeListener(_hSelf);
 			if (!bRemoved)
 			{
 				std::wstring msg = L"RemoveClipboardFormatListener failed!\n\nErrorCode: ";
@@ -110,6 +148,29 @@ public:
 			}
 #endif
 		}
+	}
+
+	// Notepad++ Legacy: the two messages of the clipboard viewer chain, for the window that
+	// joined it in addClipboardListener(). Each returns whether this window is in the chain.
+	bool passToNextClipboardViewer(UINT message, WPARAM wParam, LPARAM lParam) const {
+		if (!_isClipboardViewer)
+			return false;
+
+		if (_hwndNextClipboardViewer)
+			::SendMessage(_hwndNextClipboardViewer, message, wParam, lParam);
+		return true;
+	}
+
+	bool clipboardViewerChainChanged(UINT message, WPARAM wParam, LPARAM lParam) {
+		if (!_isClipboardViewer)
+			return false;
+
+		// wParam is the window leaving the chain, lParam the one that came after it
+		if (_hwndNextClipboardViewer == reinterpret_cast<HWND>(wParam))
+			_hwndNextClipboardViewer = reinterpret_cast<HWND>(lParam);
+		else if (_hwndNextClipboardViewer)
+			::SendMessage(_hwndNextClipboardViewer, message, wParam, lParam);
+		return true;
 	}
 
 private:
@@ -127,6 +188,10 @@ private:
 	HICON _hIconAbsent = nullptr;
 
 	bool _isClipboardListener = false;
+
+	// Notepad++ Legacy: set where the window is a clipboard viewer and not a clipboard listener
+	bool _isClipboardViewer = false;
+	HWND _hwndNextClipboardViewer = nullptr;
 
 	using Window::init;
 };

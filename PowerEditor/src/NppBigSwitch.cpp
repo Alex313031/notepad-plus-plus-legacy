@@ -3218,6 +3218,25 @@ LRESULT Notepad_plus::process(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPa
 			return 0;
 		}
 
+		// Notepad++ Legacy: what WM_CLIPBOARDUPDATE is before Windows Vista, where this window
+		// is a clipboard viewer. See Notepad_plus_Window::addClipboardListener().
+		case WM_DRAWCLIPBOARD:
+		{
+			if (_pPublicInterface->passToNextClipboardViewer(message, wParam, lParam))
+			{
+				checkClipboard();
+				return 0;
+			}
+			break;
+		}
+
+		case WM_CHANGECBCHAIN:
+		{
+			if (_pPublicInterface->clipboardViewerChainChanged(message, wParam, lParam))
+				return 0;
+			break;
+		}
+
 		case NPPM_INTERNAL_MINIMIZED_TRAY:
 		{
 			switch (lParam)
