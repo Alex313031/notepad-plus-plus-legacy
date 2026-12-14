@@ -22,6 +22,7 @@
 #include <dbghelp.h>
 #include <shlwapi.h>
 #include "MiniDumper.h"
+#include "Common.h"
 
 typedef BOOL(WINAPI* MINIDUMPWRITEDUMP)(HANDLE hProcess, DWORD dwPid, HANDLE hFile, MINIDUMP_TYPE DumpType,
 	const PMINIDUMP_EXCEPTION_INFORMATION ExceptionParam,
@@ -52,7 +53,7 @@ bool MiniDumper::writeDump(EXCEPTION_POINTERS* pExceptionInfo, SYSTEMTIME stExc)
 {
 	bool retval = false;
 
-	HMODULE hDll = ::LoadLibraryEx(L"DBGHELP.DLL", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	HMODULE hDll = loadSystemLibrary(L"DBGHELP.DLL");
 	if (!hDll)
 	{
 		_msg = L"Unable to load the debugging DLL,\r\nfind a recent copy of dbghelp.dll and install it.";

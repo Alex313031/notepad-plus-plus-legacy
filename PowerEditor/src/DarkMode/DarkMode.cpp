@@ -22,6 +22,27 @@
 #define WINAPI_LAMBDA_RETURN(return_t) -> return_t
 #endif
 
+// Notepad++ Legacy: a DLL of Windows itself, by file name alone, from the system directory only.
+// LOAD_LIBRARY_SEARCH_SYSTEM32 does that, but Windows XP does not know the flag, nor Vista and 7
+// without update KB2533623: they fail the call with ERROR_INVALID_PARAMETER. There the DLL is
+// loaded by its full path, which finds the same file. Kept in this file, and not shared with the
+// rest of Notepad++, because this file is a library of its own.
+static HMODULE LoadSystemLibrary(const wchar_t* moduleName) noexcept
+{
+	HMODULE hModule = ::LoadLibraryExW(moduleName, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	if (hModule != nullptr || ::GetLastError() != ERROR_INVALID_PARAMETER)
+		return hModule;
+
+	wchar_t fullPath[MAX_PATH]{};
+	const UINT len = ::GetSystemDirectoryW(fullPath, MAX_PATH);
+	if (len == 0 || len + 1 + std::wcslen(moduleName) >= MAX_PATH)
+		return nullptr;
+
+	fullPath[len] = L'\\';
+	std::wcscpy(fullPath + len + 1, moduleName);
+	return ::LoadLibraryExW(fullPath, nullptr, 0);
+}
+
 enum IMMERSIVE_HC_CACHE_MODE
 {
 	IHCM_USE_CACHED_VALUE,
@@ -225,7 +246,7 @@ static bool IsWindowOrParentUsingDarkScrollBar(HWND hwnd)
 
 static void FixDarkScrollBar()
 {
-	HMODULE hComctl = LoadLibraryEx(L"comctl32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	HMODULE hComctl = LoadSystemLibrary(L"comctl32.dll");
 	if (hComctl)
 	{
 		auto addr = FindDelayLoadThunkInModule(hComctl, "uxtheme.dll", 49); // OpenNcThemeData
@@ -297,7 +318,7 @@ void InitDarkMode()
 		g_buildNumber &= ~0xF0000000;
 		if (major == 10 && minor == 0 && CheckBuildNumber(g_buildNumber))
 		{
-			HMODULE hUxtheme = LoadLibraryEx(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+			HMODULE hUxtheme = LoadSystemLibrary(L"uxtheme.dll");
 			if (hUxtheme)
 			{
 				_OpenNcThemeData = reinterpret_cast<fnOpenNcThemeData>(GetProcAddress(hUxtheme, MAKEINTRESOURCEA(49)));
@@ -359,7 +380,7 @@ public:
 	{
 		if (!m_shared)
 		{
-			m_hModule = ::LoadLibraryExW(moduleName, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+			m_hModule = LoadSystemLibrary(moduleName);
 		}
 	}
 

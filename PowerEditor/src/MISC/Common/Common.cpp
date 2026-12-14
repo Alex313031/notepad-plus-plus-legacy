@@ -2340,6 +2340,23 @@ bool isWindowVisibleOnAnyMonitor(const RECT& rectWndIn)
 	return param4InOut.isWndVisibleOut;
 }
 
+HMODULE loadSystemLibrary(const wchar_t* dllName)
+{
+	HMODULE hDll = ::LoadLibraryExW(dllName, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	if (hDll || ::GetLastError() != ERROR_INVALID_PARAMETER)
+		return hDll;
+
+	wchar_t systemDir[MAX_PATH]{};
+	const UINT len = ::GetSystemDirectoryW(systemDir, MAX_PATH);
+	if (len == 0 || len >= MAX_PATH)
+		return nullptr;
+
+	std::wstring fullPath(systemDir, len);
+	fullPath += L'\\';
+	fullPath += dllName;
+	return ::LoadLibraryExW(fullPath.c_str(), nullptr, 0);
+}
+
 #if defined(_MSC_VER)
 #pragma warning(disable:4996) // 'GetVersionExW': was declared deprecated
 #endif

@@ -832,6 +832,12 @@ bool PluginsAdminDlg::initFromJson()
 		HMODULE hLib = NULL;
 		hLib = ::LoadLibraryEx(_pluginListFullPath.c_str(), 0, LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE);
 
+		// Notepad++ Legacy: LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE is of Windows Vista and later, and
+		// Windows XP fails the call over it. The older flag loads the list the same way, without
+		// keeping other programs from writing to the file meanwhile.
+		if (!hLib && ::GetLastError() == ERROR_INVALID_PARAMETER)
+			hLib = ::LoadLibraryEx(_pluginListFullPath.c_str(), 0, LOAD_LIBRARY_AS_DATAFILE);
+
 		if (!hLib)
 		{
 			// Error treatment

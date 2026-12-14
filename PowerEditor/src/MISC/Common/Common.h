@@ -278,6 +278,12 @@ bool isWindowVisibleOnAnyMonitor(const RECT& rectWndIn);
 
 bool isCoreWindows();
 
+// Notepad++ Legacy: loads a DLL of Windows itself, given by file name alone, from the system
+// directory and nowhere else. That is LoadLibraryEx with LOAD_LIBRARY_SEARCH_SYSTEM32, which
+// Windows XP does not know, nor Vista and 7 without update KB2533623: they fail the call with
+// ERROR_INVALID_PARAMETER. There the DLL is loaded by its full path, which finds the same file.
+HMODULE loadSystemLibrary(const wchar_t* dllName);
+
 
 class ControlInfoTip final
 {
