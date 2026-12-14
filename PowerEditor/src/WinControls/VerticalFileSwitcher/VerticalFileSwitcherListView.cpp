@@ -28,6 +28,7 @@
 
 #include "Buffer.h"
 #include "Notepad_plus_msgs.h"
+#include "NppConstants.h"
 #include "NppDarkMode.h"
 #include "Parameters.h"
 #include "TaskListDlg.h"
@@ -74,7 +75,7 @@ void VerticalFileSwitcherListView::init(HINSTANCE hInst, HWND hParent, UINT_PTR 
 	LVGROUP group{};
 	constexpr size_t headerLen = 1;
 	wchar_t header[headerLen] = L"";
-	group.cbSize = sizeof(LVGROUP);
+	group.cbSize = listViewGroupSize();
 	group.mask = LVGF_HEADER | LVGF_GROUPID | LVGF_STATE;
 	group.pszHeader = header;
 	group.cchHeader = headerLen;

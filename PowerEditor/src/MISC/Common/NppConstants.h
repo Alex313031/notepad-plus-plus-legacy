@@ -18,6 +18,7 @@
 #pragma once
 
 #include <windows.h>
+#include <commctrl.h>
 
 #include <cstdint>
 
@@ -43,6 +44,54 @@ inline constexpr int NPP_CP_BIG5 = 950;
 #define NPP_INTERNAL_FUNCTION_STR L"Notepad++::InternalFunction"
 
 #define REBARBAND_SIZE sizeof(REBARBANDINFO)
+
+// Notepad++ Legacy: structures that Windows Vista made larger.
+//
+// Each of these tells Windows its own size in its first member, and Windows uses that to know
+// which version of the structure it was given. A size it has never heard of is refused: Windows XP
+// fails the call when handed the size the structure has from Vista on. So does every call below,
+// without any error to see. A rebar that refuses its bands, for one, is a missing toolbar.
+//
+// 7.9.2 never met this, being compiled for Windows XP, where sizeof() gave the old sizes. The
+// functions below give the size the running Windows knows: the whole structure from Vista on,
+// and before that the structure up to its last Windows XP member.
+inline bool isWindowsVistaOrLater()
+{
+	// A Windows that reports an older version of itself to a program without the manifest for it
+	// reports 6.2 at the lowest, so the comparison holds for every one of them.
+	static const bool isVistaOrLater = []() -> bool {
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable:4996) // 'GetVersionExW': was declared deprecated
+#endif
+		OSVERSIONINFOW osvi{};
+		osvi.dwOSVersionInfoSize = sizeof(OSVERSIONINFOW);
+		// if the question cannot be asked, the answer is the Windows this program is written for
+		return !::GetVersionExW(&osvi) || osvi.dwMajorVersion >= 6;
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+	}();
+	return isVistaOrLater;
+}
+
+// REBARBANDINFO: Vista added rcChevronLocation and uChevronState
+inline UINT rebarBandInfoSize()
+{
+	return isWindowsVistaOrLater() ? static_cast<UINT>(sizeof(REBARBANDINFO)) : static_cast<UINT>(REBARBANDINFO_V6_SIZE);
+}
+
+// NONCLIENTMETRICS: Vista added iPaddedBorderWidth, its last member
+inline UINT nonClientMetricsSize()
+{
+	return static_cast<UINT>(isWindowsVistaOrLater() ? sizeof(NONCLIENTMETRICS) : sizeof(NONCLIENTMETRICS) - sizeof(int));
+}
+
+// LVGROUP: Vista added everything after uAlign
+inline UINT listViewGroupSize()
+{
+	return isWindowsVistaOrLater() ? static_cast<UINT>(sizeof(LVGROUP)) : static_cast<UINT>(LVGROUP_V5_SIZE);
+}
 
 #define IDT_HIDE_TOOLTIP 1001
 

@@ -21,6 +21,8 @@
 
 #include <commctrl.h>
 
+#include "NppConstants.h"
+
 #include <string_view>
 
 namespace NppDarkMode
@@ -196,9 +198,9 @@ LOGFONT DPIManagerV2::getDefaultGUIFontForDpi(UINT dpi, FontType type)
 {
 	LOGFONT lf{};
 	NONCLIENTMETRICS ncm{};
-	ncm.cbSize = sizeof(NONCLIENTMETRICS);
+	ncm.cbSize = nonClientMetricsSize();
 
-	if (_fnSystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(NONCLIENTMETRICS), &ncm, 0, dpi) == TRUE)
+	if (_fnSystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, ncm.cbSize, &ncm, 0, dpi) == TRUE)
 	{
 		switch (type)
 		{

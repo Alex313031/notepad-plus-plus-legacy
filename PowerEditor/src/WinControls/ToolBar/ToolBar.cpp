@@ -704,7 +704,7 @@ void ToolBar::addToRebar(ReBar* rebar)
 		return;
 	_pRebar = rebar;
 	ZeroMemory(&_rbBand, REBARBAND_SIZE);
-	_rbBand.cbSize  = REBARBAND_SIZE;
+	_rbBand.cbSize  = rebarBandInfoSize();
 
 
 	_rbBand.fMask   = RBBIM_STYLE | RBBIM_CHILD | RBBIM_CHILDSIZE |
@@ -788,7 +788,7 @@ void ReBar::setIDVisible(int id, bool show)
 
 	REBARBANDINFO rbBand;
 	ZeroMemory(&rbBand, REBARBAND_SIZE);
-	rbBand.cbSize  = REBARBAND_SIZE;
+	rbBand.cbSize  = rebarBandInfoSize();
 
 
 	rbBand.fMask = RBBIM_STYLE;
@@ -807,7 +807,7 @@ bool ReBar::getIDVisible(int id)
 		return false;	//error
 	REBARBANDINFO rbBand;
 	ZeroMemory(&rbBand, REBARBAND_SIZE);
-	rbBand.cbSize  = REBARBAND_SIZE;
+	rbBand.cbSize  = rebarBandInfoSize();
 
 	rbBand.fMask = RBBIM_STYLE;
 	::SendMessage(_hSelf, RB_GETBANDINFO, index, reinterpret_cast<LPARAM>(&rbBand));
@@ -822,7 +822,7 @@ void ReBar::setGrayBackground(int id)
 		return;	//error
 	REBARBANDINFO rbBand;
 	ZeroMemory(&rbBand, REBARBAND_SIZE);
-	rbBand.cbSize  = REBARBAND_SIZE;
+	rbBand.cbSize  = rebarBandInfoSize();
 	rbBand.fMask = RBBIM_BACKGROUND;
 	rbBand.hbmBack = ::LoadBitmapW(::GetModuleHandleW(nullptr), MAKEINTRESOURCE(IDB_INCREMENTAL_BG));
 	::SendMessage(_hSelf, RB_SETBANDINFO, index, reinterpret_cast<LPARAM>(&rbBand));

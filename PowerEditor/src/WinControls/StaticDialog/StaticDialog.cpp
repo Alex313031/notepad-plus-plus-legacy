@@ -25,6 +25,7 @@
 
 #include "Common.h"
 #include "Notepad_plus_msgs.h"
+#include "NppConstants.h"
 #include "NppDarkMode.h"
 #include "Parameters.h"
 #include "StaticDialog.h"
@@ -302,8 +303,8 @@ RECT StaticDialog::getViewablePositionRect(RECT testPositionRc) const
 [[nodiscard]] std::wstring StaticDialog::getSystemFontFaceName()
 {
 	NONCLIENTMETRICS ncm{};
-	ncm.cbSize = sizeof(NONCLIENTMETRICS);
-	if (::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(NONCLIENTMETRICS), &ncm, 0) == TRUE)
+	ncm.cbSize = nonClientMetricsSize();
+	if (::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, ncm.cbSize, &ncm, 0) == TRUE)
 	{
 		return ncm.lfMessageFont.lfFaceName;
 	}

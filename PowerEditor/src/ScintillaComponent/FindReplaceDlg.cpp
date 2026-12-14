@@ -6930,7 +6930,7 @@ void FindIncrementDlg::addToRebar(ReBar * rebar)
 	getClientRect(client);
 
 	ZeroMemory(&_rbBand, REBARBAND_SIZE);
-	_rbBand.cbSize  = REBARBAND_SIZE;
+	_rbBand.cbSize  = rebarBandInfoSize();
 
 	_rbBand.fMask   = RBBIM_STYLE | RBBIM_CHILD | RBBIM_CHILDSIZE |
 					  RBBIM_SIZE | RBBIM_ID;

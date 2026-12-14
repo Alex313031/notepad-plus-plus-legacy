@@ -1368,7 +1368,7 @@ BOOL Notepad_plus::notify(SCNotification *notification)
 			//Else forward notification to window of rebarband
 			REBARBANDINFO rbBand;
 			ZeroMemory(&rbBand, REBARBAND_SIZE);
-			rbBand.cbSize = REBARBAND_SIZE;
+			rbBand.cbSize = rebarBandInfoSize();
 
 			rbBand.fMask = RBBIM_CHILD;
 			::SendMessage(notifRebar->getHSelf(), RB_GETBANDINFO, lpnm->uBand, reinterpret_cast<LPARAM>(&rbBand));
