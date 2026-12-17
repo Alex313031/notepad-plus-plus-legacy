@@ -100,7 +100,7 @@ public:
 		item.mask = LVIF_PARAM;
 		item.iItem = static_cast<int>(index);
 		ListView_GetItem(_hSelf, &item);
-		return reinterpret_cast<OpenedDocInfo*>(item.lParam);
+		return _items.at(static_cast<size_t>(item.lParam))._odi.get();
 	}
 
 	int getDocColor(size_t index) const {
@@ -153,6 +153,8 @@ protected:
 		}
 	};
 
+	std::vector<VFSItem> _items;
+
 	int _currentIndex = 0;
 
 	using Window::init;
@@ -160,7 +162,7 @@ protected:
 
 	int find(BufferID bufferID, int iView) const;
 	int add(BufferID bufferID, int iView);
-	void remove(int index, bool removeFromListview = true);
+	void remove(int index);
 	void removeAll();
 	void selectCurrentItem() const {
 		ListView_SetItemState(_hSelf, _currentIndex, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
