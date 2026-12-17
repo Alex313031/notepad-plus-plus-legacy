@@ -36,6 +36,15 @@
  #undef WINVER
  #define _WIN32_WINNT WIN_TARGET
  #define WINVER WIN_TARGET
+#elif !defined(__MINGW32__)
+ // Microsoft's SDK headers are only usable here at the level Scintilla itself
+ // asks for: wrl.h stops with an error below the Vista level. This chooses
+ // what the headers declare and nothing else, functions that older Windows
+ // lacks are still looked up at run time.
+ #undef _WIN32_WINNT
+ #undef WINVER
+ #define _WIN32_WINNT 0x0A00
+ #define WINVER 0x0A00
 #else
  #ifndef _WIN32_WINNT
   #define _WIN32_WINNT 0x0500
